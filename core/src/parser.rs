@@ -1039,4 +1039,15 @@ mod test {
 
         assert!(has_typeshare_annotation(&item_struct.attrs));
     }
+
+    #[test]
+    fn test_unsupported_type_error() {
+        use crate::rust_types::RustType;
+        use std::str::FromStr;
+
+        let err = RustType::from_str("fn(i32) -> i32").unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("Unsupported type"), "{msg}");
+        assert!(!msg.contains("internal error"), "{msg}");
+    }
 }

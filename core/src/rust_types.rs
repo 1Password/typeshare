@@ -421,7 +421,7 @@ impl TryFrom<&syn::Type> for RustType {
             )),
             ty => {
                 return Err(
-                    RustTypeParseError::UnexpectedToken(ty.to_token_stream().to_string())
+                    RustTypeParseError::UnsupportedType(vec![ty.to_token_stream().to_string()])
                         .with_span(ty.span()),
                 )
             }
