@@ -20,8 +20,8 @@ use std::{
 };
 use syn::{
     ext::IdentExt, parse::ParseBuffer, punctuated::Punctuated, spanned::Spanned as _, visit::Visit,
-    Attribute, Expr, ExprLit, Fields, GenericParam, ItemConst, ItemEnum, ItemStruct, ItemType, Lit,
-    LitStr, Meta, MetaList, MetaNameValue, Token,
+    Attribute, Expr, ExprLit, ExprUnary, Fields, GenericParam, ItemConst, ItemEnum, ItemStruct,
+    ItemType, Lit, LitStr, Meta, MetaList, MetaNameValue, Token, UnOp,
 };
 
 const TYPESHARE: &str = "typeshare";
@@ -526,6 +526,16 @@ pub(crate) fn parse_const(c: &ItemConst) -> Result<RustItem, ParseErrorWithSpan>
 }
 
 fn parse_const_expr(e: &Expr) -> Result<RustConstExpr, ParseErrorWithSpan> {
+    if let Expr::Unary(ExprUnary {
+        op: UnOp::Neg(_),
+        expr,
+        ..
+    }) = e
+    {
+        return match parse_const_expr(expr)? {
+            RustConstExpr::Int(val) => Ok(RustConstExpr::Int(-val)),
+        };
+    }
     struct ExprLitVisitor(pub Option<Result<RustConstExpr, ParseErrorWithSpan>>);
     impl Visit<'_> for ExprLitVisitor {
         fn visit_expr_lit(&mut self, el: &ExprLit) {
