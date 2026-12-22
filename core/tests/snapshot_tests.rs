@@ -657,6 +657,7 @@ tests! {
     ];
     can_handle_serde_rename_all: [swift, kotlin, scala,  typescript, go,python];
     can_handle_serde_rename_on_top_level: [swift { prefix: "OP".to_string(), }, kotlin, scala,  typescript, go, python];
+    can_handle_serde_rename_on_algebraic_enum: [kotlin, scala];
     can_generate_unit_structs: [swift, kotlin, scala, typescript, go, python];
     kebab_case_rename: [swift, kotlin, scala,  typescript, go, python];
 

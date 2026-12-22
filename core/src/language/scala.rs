@@ -344,7 +344,7 @@ impl Scala {
                                 w,
                                 "{}: {}{}Inner{}",
                                 content_key,
-                                e.shared().id.original,
+                                e.shared().id.renamed,
                                 shared.id.original,
                                 generics,
                             )?;
@@ -355,7 +355,7 @@ impl Scala {
                     writeln!(
                         w,
                         " extends {}{} {{",
-                        e.shared().id.original,
+                        e.shared().id.renamed,
                         if !e.shared().generic_types.is_empty() {
                             format!("[{}]", e.shared().generic_types.join(", "))
                         } else {

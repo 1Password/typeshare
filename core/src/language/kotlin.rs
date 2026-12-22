@@ -415,7 +415,7 @@ impl Kotlin {
                                 "val {}: {}{}{}Inner{}",
                                 content_key,
                                 self.prefix,
-                                e.shared().id.original,
+                                e.shared().id.renamed,
                                 shared.id.original,
                                 generics,
                             )?;
@@ -427,7 +427,7 @@ impl Kotlin {
                         w,
                         ": {}{}{}()",
                         self.prefix,
-                        e.shared().id.original,
+                        e.shared().id.renamed,
                         if !e.shared().generic_types.is_empty() {
                             format!("<{}>", e.shared().generic_types.join(", "))
                         } else {
