@@ -268,7 +268,7 @@ impl Go {
         let make_anonymous_struct_name = |variant_name: &str| {
             convert_acronyms_to_uppercase(
                 uppercase_acronyms.clone(),
-                &format!("{}{}Inner", &e.shared().id.original, variant_name),
+                &format!("{}{}Inner", &e.shared().id.renamed, variant_name),
             )
         };
 
@@ -282,7 +282,7 @@ impl Go {
                 writeln!(
                     w,
                     "type {} string",
-                    self.acronyms_to_uppercase(&shared.id.original)
+                    self.acronyms_to_uppercase(&shared.id.renamed)
                 )?;
 
                 write!(w, "const (")?;
@@ -294,9 +294,9 @@ impl Go {
                         write!(
                             w,
                             "\t{}{} {} = {:?}",
-                            self.acronyms_to_uppercase(&shared.id.original),
+                            self.acronyms_to_uppercase(&shared.id.renamed),
                             self.acronyms_to_uppercase(&variant_shared.id.original),
-                            self.acronyms_to_uppercase(&shared.id.original),
+                            self.acronyms_to_uppercase(&shared.id.renamed),
                             &variant_shared.id.renamed
                         )
                     }
@@ -311,7 +311,7 @@ impl Go {
                 shared,
                 ..
             } => {
-                let struct_name = self.acronyms_to_uppercase(&shared.id.original);
+                let struct_name = self.acronyms_to_uppercase(&shared.id.renamed);
                 let content_field = content_key.to_string().to_camel_case();
                 let tag_field = self.format_field_name(tag_key.to_string(), true);
                 let struct_short_name = shared.id.original[..1].to_lowercase();

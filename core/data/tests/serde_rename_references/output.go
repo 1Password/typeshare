@@ -8,9 +8,9 @@ type Test struct {
 	Field1 SomethingFoo `json:"field1"`
 	Field2 *SomethingFoo `json:"field2,omitempty"`
 }
-type Foo string
+type SomethingFoo string
 const (
-	FooA Foo = "A"
+	SomethingFooA SomethingFoo = "A"
 )
 type ParentTypes string
 const (
