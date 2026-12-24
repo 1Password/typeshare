@@ -16,7 +16,7 @@ case class AnonymousStructWithRenameLongFieldNamesInner (
 
 // Generated type representing the anonymous struct variant `KebabCase` of the `AnonymousStructWithRename` Rust enum
 case class AnonymousStructWithRenameKebabCaseInner (
-	another_list: Vector[String],
+	anotherList: Vector[String],
 	camelCaseStringField: String,
 	something_else: Boolean
 )

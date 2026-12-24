@@ -20,8 +20,8 @@ data class AnonymousStructWithRenameLongFieldNamesInner (
 /// Generated type representing the anonymous struct variant `KebabCase` of the `AnonymousStructWithRename` Rust enum
 @Serializable
 data class AnonymousStructWithRenameKebabCaseInner (
-	@SerialName("another-list")
-	val another_list: List<String>,
+	@SerialName("anotherList")
+	val anotherList: List<String>,
 	@SerialName("camelCaseStringField")
 	val camelCaseStringField: String,
 	@SerialName("something-else")

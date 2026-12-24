@@ -73,6 +73,72 @@ impl RenameExt for String {
     }
 }
 
+/// Apply a serde `rename_all` rule to an enum variant name.
+///
+/// Mirrors `RenameRule::apply_to_variant` from serde_derive. Unlike the
+/// [`RenameExt`] conversions above — which style generated identifiers and
+/// deliberately normalize all-uppercase names such as `URL` — this must
+/// reproduce the exact wire name serde serializes: `PDF` becomes `p_d_f`
+/// under `snake_case` and `pDF` under `camelCase`.
+pub(crate) fn serde_rename_variant(rename_all: &str, variant: &str) -> String {
+    match rename_all {
+        "lowercase" => variant.to_ascii_lowercase(),
+        "UPPERCASE" => variant.to_ascii_uppercase(),
+        "camelCase" => variant[..1].to_ascii_lowercase() + &variant[1..],
+        "snake_case" => {
+            let mut snake = String::new();
+            for (i, ch) in variant.char_indices() {
+                if i > 0 && ch.is_uppercase() {
+                    snake.push('_');
+                }
+                snake.push(ch.to_ascii_lowercase());
+            }
+            snake
+        }
+        "SCREAMING_SNAKE_CASE" => serde_rename_variant("snake_case", variant).to_ascii_uppercase(),
+        "kebab-case" => serde_rename_variant("snake_case", variant).replace('_', "-"),
+        "SCREAMING-KEBAB-CASE" => {
+            serde_rename_variant("SCREAMING_SNAKE_CASE", variant).replace('_', "-")
+        }
+        // "PascalCase" and unknown rules leave the name unchanged.
+        _ => variant.to_owned(),
+    }
+}
+
+/// Apply a serde `rename_all` rule to a struct field name.
+///
+/// Mirrors `RenameRule::apply_to_field` from serde_derive.
+pub(crate) fn serde_rename_field(rename_all: &str, field: &str) -> String {
+    match rename_all {
+        "UPPERCASE" | "SCREAMING_SNAKE_CASE" => field.to_ascii_uppercase(),
+        "PascalCase" => {
+            let mut pascal = String::new();
+            let mut capitalize = true;
+            for ch in field.chars() {
+                if ch == '_' {
+                    capitalize = true;
+                } else if capitalize {
+                    pascal.push(ch.to_ascii_uppercase());
+                    capitalize = false;
+                } else {
+                    pascal.push(ch);
+                }
+            }
+            pascal
+        }
+        "camelCase" => {
+            let pascal = serde_rename_field("PascalCase", field);
+            pascal[..1].to_ascii_lowercase() + &pascal[1..]
+        }
+        "kebab-case" => field.replace('_', "-"),
+        "SCREAMING-KEBAB-CASE" => {
+            serde_rename_field("SCREAMING_SNAKE_CASE", field).replace('_', "-")
+        }
+        // "lowercase", "snake_case" and unknown rules leave the name unchanged.
+        _ => field.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,6 +225,116 @@ mod tests {
                 test.original.to_screaming_kebab_case(),
                 test.screaming_kebab_case
             );
+        }
+    }
+
+    #[test]
+    fn test_serde_rename_variant() {
+        // (original, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE,
+        //  kebab-case, SCREAMING-KEBAB-CASE)
+        let tests = &[
+            ("PDF", "pDF", "PDF", "p_d_f", "P_D_F", "p-d-f", "P-D-F"),
+            ("URL", "uRL", "URL", "u_r_l", "U_R_L", "u-r-l", "U-R-L"),
+            (
+                "PodcastEpisode",
+                "podcastEpisode",
+                "PodcastEpisode",
+                "podcast_episode",
+                "PODCAST_EPISODE",
+                "podcast-episode",
+                "PODCAST-EPISODE",
+            ),
+            (
+                "XMLParser",
+                "xMLParser",
+                "XMLParser",
+                "x_m_l_parser",
+                "X_M_L_PARSER",
+                "x-m-l-parser",
+                "X-M-L-PARSER",
+            ),
+            (
+                "AddressLine1",
+                "addressLine1",
+                "AddressLine1",
+                "address_line1",
+                "ADDRESS_LINE1",
+                "address-line1",
+                "ADDRESS-LINE1",
+            ),
+            ("ABc", "aBc", "ABc", "a_bc", "A_BC", "a-bc", "A-BC"),
+        ];
+
+        for &(original, camel, pascal, snake, screaming, kebab, screaming_kebab) in tests {
+            assert_eq!(serde_rename_variant("camelCase", original), camel);
+            assert_eq!(serde_rename_variant("PascalCase", original), pascal);
+            assert_eq!(serde_rename_variant("snake_case", original), snake);
+            assert_eq!(
+                serde_rename_variant("SCREAMING_SNAKE_CASE", original),
+                screaming
+            );
+            assert_eq!(serde_rename_variant("kebab-case", original), kebab);
+            assert_eq!(
+                serde_rename_variant("SCREAMING-KEBAB-CASE", original),
+                screaming_kebab
+            );
+            assert_eq!(
+                serde_rename_variant("lowercase", original),
+                original.to_ascii_lowercase()
+            );
+            assert_eq!(
+                serde_rename_variant("UPPERCASE", original),
+                original.to_ascii_uppercase()
+            );
+            // Unknown rules are a no-op.
+            assert_eq!(serde_rename_variant("unknown", original), original);
+        }
+    }
+
+    #[test]
+    fn test_serde_rename_field() {
+        // (original, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE,
+        //  kebab-case, SCREAMING-KEBAB-CASE)
+        let tests = &[
+            (
+                "my_field", "myField", "MyField", "my_field", "MY_FIELD", "my-field", "MY-FIELD",
+            ),
+            ("url", "url", "Url", "url", "URL", "url", "URL"),
+            (
+                "pdf_url", "pdfUrl", "PdfUrl", "pdf_url", "PDF_URL", "pdf-url", "PDF-URL",
+            ),
+            (
+                "address_line1",
+                "addressLine1",
+                "AddressLine1",
+                "address_line1",
+                "ADDRESS_LINE1",
+                "address-line1",
+                "ADDRESS-LINE1",
+            ),
+        ];
+
+        for &(original, camel, pascal, snake, screaming, kebab, screaming_kebab) in tests {
+            assert_eq!(serde_rename_field("camelCase", original), camel);
+            assert_eq!(serde_rename_field("PascalCase", original), pascal);
+            assert_eq!(serde_rename_field("snake_case", original), snake);
+            assert_eq!(
+                serde_rename_field("SCREAMING_SNAKE_CASE", original),
+                screaming
+            );
+            assert_eq!(serde_rename_field("kebab-case", original), kebab);
+            assert_eq!(
+                serde_rename_field("SCREAMING-KEBAB-CASE", original),
+                screaming_kebab
+            );
+            // lowercase and snake_case leave field names unchanged in serde.
+            assert_eq!(serde_rename_field("lowercase", original), original);
+            assert_eq!(
+                serde_rename_field("UPPERCASE", original),
+                original.to_ascii_uppercase()
+            );
+            // Unknown rules are a no-op.
+            assert_eq!(serde_rename_field("unknown", original), original);
         }
     }
 }

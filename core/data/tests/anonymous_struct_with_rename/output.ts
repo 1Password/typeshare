@@ -8,7 +8,7 @@ export type AnonymousStructWithRename =
 	but_one_more: string[];
 }}
 	| { type: "kebabCase", content: {
-	"another-list": string[];
+	anotherList: string[];
 	camelCaseStringField: string;
 	"something-else": boolean;
 }};
