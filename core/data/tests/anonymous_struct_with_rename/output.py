@@ -27,7 +27,7 @@ class AnonymousStructWithRenameKebabCaseInner(BaseModel):
     """
     model_config = ConfigDict(populate_by_name=True)
 
-    another_list: List[str] = Field(alias="another-list")
+    another_list: List[str] = Field(alias="anotherList")
     camel_case_string_field: str = Field(alias="camelCaseStringField")
     something_else: bool = Field(alias="something-else")
 

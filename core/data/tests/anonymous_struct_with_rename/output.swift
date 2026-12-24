@@ -25,18 +25,18 @@ public struct CoreAnonymousStructWithRenameLongFieldNamesInner: Codable {
 
 /// Generated type representing the anonymous struct variant `KebabCase` of the `AnonymousStructWithRename` Rust enum
 public struct CoreAnonymousStructWithRenameKebabCaseInner: Codable {
-	public let another_list: [String]
+	public let anotherList: [String]
 	public let camelCaseStringField: String
 	public let something_else: Bool
 
 	enum CodingKeys: String, CodingKey, Codable {
-		case another_list = "another-list",
+		case anotherList,
 			camelCaseStringField,
 			something_else = "something-else"
 	}
 
-	public init(another_list: [String], camelCaseStringField: String, something_else: Bool) {
-		self.another_list = another_list
+	public init(anotherList: [String], camelCaseStringField: String, something_else: Bool) {
+		self.anotherList = anotherList
 		self.camelCaseStringField = camelCaseStringField
 		self.something_else = something_else
 	}

@@ -14,7 +14,7 @@ type AnonymousStructWithRenameLongFieldNamesInner struct {
 }
 // Generated type representing the anonymous struct variant `KebabCase` of the `AnonymousStructWithRename` Rust enum
 type AnonymousStructWithRenameKebabCaseInner struct {
-	AnotherList []string `json:"another-list"`
+	AnotherList []string `json:"anotherList"`
 	CamelCaseStringField string `json:"camelCaseStringField"`
 	SomethingElse bool `json:"something-else"`
 }

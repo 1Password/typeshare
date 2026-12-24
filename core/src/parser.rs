@@ -2,7 +2,7 @@ use crate::{
     context::{ParseContext, ParseFileContext},
     error::{ParseError, ParseErrorWithSpan, WithSpan as _},
     language::{CrateName, SupportedLanguage},
-    rename::RenameExt,
+    rename::{serde_rename_field, serde_rename_variant},
     rust_types::{
         DecoratorMap, FieldDecorator, Id, RustConst, RustConstExpr, RustEnum, RustEnumShared,
         RustEnumVariant, RustEnumVariantShared, RustField, RustItem, RustStruct, RustType,
@@ -199,7 +199,7 @@ pub(crate) fn parse_struct(
     // is a temporary hack
     if let Some(ty) = get_serialized_as_type(&s.attrs) {
         return Ok(RustItem::Alias(RustTypeAlias {
-            id: get_ident(Some(&s.ident), &s.attrs, &None),
+            id: get_ident(Some(&s.ident), &s.attrs, &None, false),
             r#type: ty.parse()?,
             comments: parse_comment_attrs(&s.attrs),
             generic_types,
@@ -231,7 +231,7 @@ pub(crate) fn parse_struct(
                     let decorators = get_field_decorators(&f.attrs);
 
                     Ok(RustField {
-                        id: get_ident(f.ident.as_ref(), &f.attrs, &serde_rename_all),
+                        id: get_ident(f.ident.as_ref(), &f.attrs, &serde_rename_all, false),
                         ty,
                         comments: parse_comment_attrs(&f.attrs),
                         has_default,
@@ -241,7 +241,7 @@ pub(crate) fn parse_struct(
                 .collect::<Result<_, ParseErrorWithSpan>>()?;
 
             RustItem::Struct(RustStruct {
-                id: get_ident(Some(&s.ident), &s.attrs, &None),
+                id: get_ident(Some(&s.ident), &s.attrs, &None, false),
                 generic_types,
                 fields,
                 comments: parse_comment_attrs(&s.attrs),
@@ -263,7 +263,7 @@ pub(crate) fn parse_struct(
             };
 
             RustItem::Alias(RustTypeAlias {
-                id: get_ident(Some(&s.ident), &s.attrs, &None),
+                id: get_ident(Some(&s.ident), &s.attrs, &None, false),
                 r#type: ty,
                 comments: parse_comment_attrs(&s.attrs),
                 generic_types,
@@ -273,7 +273,7 @@ pub(crate) fn parse_struct(
         }
         // Unit structs or `None`
         Fields::Unit => RustItem::Struct(RustStruct {
-            id: get_ident(Some(&s.ident), &s.attrs, &None),
+            id: get_ident(Some(&s.ident), &s.attrs, &None, false),
             generic_types,
             fields: vec![],
             comments: parse_comment_attrs(&s.attrs),
@@ -308,7 +308,7 @@ pub(crate) fn parse_enum(
     // is a temporary hack
     if let Some(ty) = get_serialized_as_type(&e.attrs) {
         return Ok(RustItem::Alias(RustTypeAlias {
-            id: get_ident(Some(&e.ident), &e.attrs, &None),
+            id: get_ident(Some(&e.ident), &e.attrs, &None, false),
             r#type: ty.parse()?,
             comments: parse_comment_attrs(&e.attrs),
             generic_types,
@@ -344,7 +344,7 @@ pub(crate) fn parse_enum(
     });
 
     let shared = RustEnumShared {
-        id: get_ident(Some(&e.ident), &e.attrs, &None),
+        id: get_ident(Some(&e.ident), &e.attrs, &None, false),
         comments: parse_comment_attrs(&e.attrs),
         variants,
         decorators: get_decorators(&e.attrs),
@@ -405,7 +405,7 @@ fn parse_enum_variant(
     target_os: &[String],
 ) -> Result<RustEnumVariant, ParseErrorWithSpan> {
     let shared = RustEnumVariantShared {
-        id: get_ident(Some(&v.ident), &v.attrs, enum_serde_rename_all),
+        id: get_ident(Some(&v.ident), &v.attrs, enum_serde_rename_all, true),
         comments: parse_comment_attrs(&v.attrs),
     };
 
@@ -451,7 +451,7 @@ fn parse_enum_variant(
                     let decorators = get_field_decorators(&f.attrs);
 
                     Ok(RustField {
-                        id: get_ident(f.ident.as_ref(), &f.attrs, &variant_serde_rename_all),
+                        id: get_ident(f.ident.as_ref(), &f.attrs, &variant_serde_rename_all, false),
                         ty: field_type,
                         comments: parse_comment_attrs(&f.attrs),
                         has_default,
@@ -484,7 +484,7 @@ pub(crate) fn parse_type_alias(t: &ItemType) -> Result<RustItem, ParseErrorWithS
         .collect();
 
     Ok(RustItem::Alias(RustTypeAlias {
-        id: get_ident(Some(&t.ident), &t.attrs, &None),
+        id: get_ident(Some(&t.ident), &t.attrs, &None, false),
         r#type: ty,
         comments: parse_comment_attrs(&t.attrs),
         generic_types,
@@ -519,7 +519,7 @@ pub(crate) fn parse_const(c: &ItemConst) -> Result<RustItem, ParseErrorWithSpan>
     };
 
     Ok(RustItem::Const(RustConst {
-        id: get_ident(Some(&c.ident), &c.attrs, &None),
+        id: get_ident(Some(&c.ident), &c.attrs, &None, false),
         r#type: ty,
         expr,
     }))
@@ -654,10 +654,11 @@ fn get_ident(
     ident: Option<&proc_macro2::Ident>,
     attrs: &[syn::Attribute],
     rename_all: &Option<String>,
+    is_variant: bool,
 ) -> Id {
     let original = ident.map_or("???".to_string(), |id| id.to_string().replace("r#", ""));
 
-    let mut renamed = rename_all_to_case(original.clone(), rename_all);
+    let mut renamed = rename_all_to_case(original.clone(), rename_all, is_variant);
 
     let mut renamed_via_serde_rename = false;
     if let Some(s) = serde_rename(attrs) {
@@ -672,20 +673,14 @@ fn get_ident(
     }
 }
 
-fn rename_all_to_case(original: String, case: &Option<String>) -> String {
+fn rename_all_to_case(original: String, case: &Option<String>, is_variant: bool) -> String {
     match case {
         None => original,
-        Some(value) => match value.as_str() {
-            "lowercase" => original.to_lowercase(),
-            "UPPERCASE" => original.to_uppercase(),
-            "PascalCase" => original.to_pascal_case(),
-            "camelCase" => original.to_camel_case(),
-            "snake_case" => original.to_snake_case(),
-            "SCREAMING_SNAKE_CASE" => original.to_screaming_snake_case(),
-            "kebab-case" => original.to_kebab_case(),
-            "SCREAMING-KEBAB-CASE" => original.to_screaming_kebab_case(),
-            _ => original,
-        },
+        // Serde applies rename rules differently to variants and fields;
+        // mirror `RenameRule::apply_to_variant` / `apply_to_field` exactly
+        // so generated names match the serialized wire names.
+        Some(value) if is_variant => serde_rename_variant(value, &original),
+        Some(value) => serde_rename_field(value, &original),
     }
 }
 
@@ -934,7 +929,7 @@ mod test {
 
         for test in tests {
             assert_eq!(
-                rename_all_to_case(test_word.to_string(), &Some(test.0.to_string())),
+                rename_all_to_case(test_word.to_string(), &Some(test.0.to_string()), false),
                 test.1
             );
         }
